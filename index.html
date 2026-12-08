@@ -69,10 +69,23 @@ select{width:100%;font:inherit;font-size:12px;color:var(--tx);background:var(--b
 #pr .box td.pic{height:63mm;padding:0}
 #pr .box img{width:70mm;height:55mm;object-fit:contain;display:block;margin:0 auto}
 @media print{.w,#bar{display:none!important}body{background:#fff;color:#000;padding:0;margin:0}#pr{display:block}}
+.iosh{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:120;pointer-events:none}
+.iosh .ibx{pointer-events:auto;background:var(--card);color:var(--tx);border:2px solid var(--pri);border-radius:16px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:440px;margin:0 auto}
+.iosh .ibx b.t{display:block;font-size:16px;margin-bottom:6px}
+.iosh ol{margin:6px 0 8px 20px;padding:0;font-size:15px;line-height:1.7}
+.iosh .ic2{display:inline-block;width:20px;height:20px;vertical-align:-4px;stroke:var(--pri);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.iosh .isub{font-size:12.5px;color:var(--sub);margin-bottom:8px}
+.iosh .iar{width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:18px solid var(--pri);margin:0 auto;animation:ib 1s ease-in-out infinite}
+.iosh.pad{bottom:auto;top:calc(64px + env(safe-area-inset-top,0px));display:flex;flex-direction:column-reverse}
+.iosh.pad .iar{border-top:0;border-bottom:18px solid var(--pri);margin:0 28px 0 auto}
+@keyframes ib{50%{transform:translateY(7px)}}
+.iosh.pad .iar{animation-name:ib2}@keyframes ib2{50%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){.iosh .iar{animation:none!important}}
 </style>
 </head>
 <body>
 <div id="list" class="w"><h1>3종시설물 실태조사</h1><div class="sub">건물별로 자동 저장됩니다. 건물을 눌러 이어서 수정할 수 있습니다.</div>
+<div class="c" id="instbn" style="display:none;border-color:var(--pri)"><b>📲 앱으로 설치하세요</b><div class="sub">홈 화면에서 바로 열 수 있고, 인터넷이 없어도 열려요.</div><div class="row"><button class="b" id="instgo" style="background:var(--pri);border-color:var(--pri);color:var(--priTx);font-weight:700">📲 앱으로 설치하기</button><button class="b" id="instno" style="flex:0 0 auto">나중에</button></div></div>
 <div class="row"><button class="b" id="newb">＋ 새 건물</button><button class="b" id="allb">전체 PDF 만들기</button><button class="b" id="allh">전체 HWPX 만들기</button></div>
 <div id="pfw" style="display:none;margin:6px 0"><label>프로젝트 보기</label><select id="pf"></select><div class="sub">전체 PDF·HWPX는 선택한 프로젝트의 건물만 만들어요.</div></div>
 <div id="lst"></div>
@@ -82,6 +95,7 @@ select{width:100%;font:inherit;font-size:12px;color:var(--tx);background:var(--b
 <div class="c"><h2>저장 공간</h2><div class="sub" id="stg">확인 중…</div><div class="row"><button class="b" id="perb" style="flex:0 0 auto;padding:6px 12px;font-size:13px">자동 삭제 방지 요청</button></div></div>
 <div class="c"><h2>백업</h2><div class="sub">폰을 바꾸거나 브라우저 데이터를 지우기 전에 파일로 저장해 두세요.</div>
 <div class="row"><button class="b" id="expb">전체 백업 만들기</button><label class="b" style="cursor:pointer">백업 불러오기<input type="file" accept=".json,application/json" id="impf" style="display:none"></label></div><div class="sub" id="bmsg"></div></div>
+<div class="c" id="instlk"><div class="row"><button class="b" id="instb">앱 설치 방법 보기</button></div></div>
 </div>
 <div class="w" id="edit" style="display:none">
 <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><button class="b" id="back" style="flex:0 0 auto;padding:8px 12px">← 목록</button><div class="it" id="ttl" style="flex:1"></div></div>
@@ -324,7 +338,7 @@ function initOnce(){fillSum();
  document.addEventListener("visibilitychange",function(){if(document.hidden)flush()});window.addEventListener("pagehide",flush)}
 async function boot(){try{await dbo()}catch(e){LS=true}
  try{var old=localStorage.getItem(KEY),all=await dbAll();if(old&&!localStorage.getItem("chk3mig")&&!all.length){S=fixS(JSON.parse(old));S.id=nid();dirty=true;await flush();localStorage.setItem("chk3mig","1")}}catch(e){}
- initOnce();await showList()}
+ initOnce();await showList();instUI();showIos(false)}
 function init(){boot()}
 var NT=["건축물 전경","지반침하 조사","육안조사 현황"];
 function td(){var d=new Date();return d.getFullYear()+". "+("0"+(d.getMonth()+1)).slice(-2)+". "+("0"+d.getDate()).slice(-2)}
@@ -550,6 +564,28 @@ function doPrint(m){PM=m||"all";if(m==="ph"&&!S.ph.some(Boolean)){alert("촬영�
 window.addEventListener("afterprint",function(){PM="all"});
 window.addEventListener("beforeprint",renderPrint);
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+var DEF=null;
+function isStd(){return(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}
+function isIOS(){return/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform))}
+function inApp(){return/KAKAOTALK|NAVER\(inapp|Line\/|Instagram|FBAN|FBAV|DaumApps/i.test(navigator.userAgent)}
+function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function instUI(){var bn=$("instbn"),lk=$("instlk");if(!bn)return;var d=+lsg("chk3_idis")||0;
+ bn.style.display=(!isStd()&&DEF&&Date.now()-d>6048e5)?"":"none";lk.style.display=isStd()?"none":""}
+function showIos(force){if(isStd()||!isIOS()||$("iosh"))return;if(!force&&lsg("chk3_ihint"))return;
+ var ua=navigator.userAgent,pad=/iPad/.test(ua)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)),saf=!/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua),app=inApp();
+ var sh='<svg class="ic2" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',pl='<svg class="ic2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+ var d=document.createElement("div");d.id="iosh";d.className="iosh"+(pad?" pad":"");d.setAttribute("role","dialog");d.setAttribute("aria-label","앱 설치 안내");
+ d.innerHTML=app?'<div class="ibx"><b class="t">📲 먼저 사파리로 열어 주세요</b><div class="isub" style="font-size:14px;color:inherit">지금은 카카오톡 같은 앱 안의 화면이라 설치할 수 없어요. 화면의 <b>⋯</b> 또는 공유 버튼에서 <b>Safari로 열기</b>를 선택한 뒤 다시 안내를 따라 주세요.</div><button class="b" id="iosok">확인했어요</button></div>'
+ :'<div class="ibx"><b class="t">📲 홈 화면에 앱으로 추가하세요</b><ol><li>'+(saf?(pad?'화면 위쪽의 ':'화면 아래의 ')+'<b>공유 버튼</b> '+sh+' 누르기':'<b>사파리</b>로 열어 공유 버튼 '+sh+' 누르기')+'</li><li><b>홈 화면에 추가</b> '+pl+' 선택</li><li>오른쪽 위 <b>추가</b> 누르기</li></ol><div class="isub">공유 버튼이 안 보이면 <b>⋯</b> 버튼 안에 있어요. 설치한 뒤에는 홈 화면의 아이콘으로 여세요.</div><button class="b" id="iosok">확인했어요</button></div>'
+ +(app?'':'')+'<div class="iar"></div>';
+ document.body.appendChild(d);$("iosok").onclick=function(){lss("chk3_ihint","1");d.remove()}}
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();DEF=e;instUI()});
+window.addEventListener("appinstalled",function(){DEF=null;lss("chk3_ihint","1");var h=$("iosh");if(h)h.remove();instUI()});
+$("instgo").onclick=async function(){if(!DEF)return;DEF.prompt();try{await DEF.userChoice}catch(e){}DEF=null;instUI()};
+$("instno").onclick=function(){lss("chk3_idis",String(Date.now()));instUI()};
+$("instb").onclick=function(){if(isIOS()){showIos(true);return}if(DEF){DEF.prompt();return}
+ alert(inApp()?"지금은 앱 안의 화면이라 설치할 수 없어요.\n크롬이나 삼성 인터넷 등 브라우저로 열어 주세요.":"브라우저 오른쪽 위 ⋮ 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 눌러 주세요.\n(이미 설치했다면 홈 화면의 아이콘으로 여세요.)")};
 init();
 </script>
 </body>
